@@ -1,6 +1,3 @@
-// # =====================
-// # lib/main.dart
-// # =====================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flight_field_manager/core/storage.dart';

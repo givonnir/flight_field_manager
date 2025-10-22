@@ -1,6 +1,3 @@
-// # =====================
-// # lib/app.dart
-// # =====================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flight_field_manager/core/app_model.dart';
@@ -12,11 +9,7 @@ class FlightFieldManagerApp extends StatelessWidget {
   Widget build(BuildContext context) {
     // Ensure model is created
     context.watch<AppModel>();
-
-    final darkScheme = ColorScheme.fromSeed(
-      seedColor: Colors.indigo,
-      brightness: Brightness.dark,
-    );
+    final darkScheme = ColorScheme.fromSeed(seedColor: Colors.indigo, brightness: Brightness.dark);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Flight Field Manager',

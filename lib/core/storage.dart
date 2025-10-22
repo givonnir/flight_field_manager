@@ -1,6 +1,3 @@
-// # =====================
-// # lib/core/storage.dart
-// # =====================
 import 'dart:convert';
 import 'dart:io';
 
@@ -31,9 +28,7 @@ class StorageService {
     } catch (_) {
       try {
         final f = await _getFile();
-        final bak = File(
-          '${f.path}.bak_${DateTime.now().millisecondsSinceEpoch}',
-        );
+        final bak = File('${f.path}.bak_${DateTime.now().millisecondsSinceEpoch}');
         await f.copy(bak.path);
       } catch (_) {}
       return AppData.fresh();

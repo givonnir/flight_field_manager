@@ -1,6 +1,3 @@
-// # =====================
-// # lib/features/session/run_session_page.dart
-// # =====================
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,6 +17,8 @@ class RunSessionPage extends StatefulWidget {
 
 class _RunSessionPageState extends State<RunSessionPage> {
   final eventCtrl = TextEditingController();
+  final List<String> _quickCustom = [];
+
   @override
   Widget build(BuildContext context) {
     final model = context.watch<AppModel>();
@@ -27,10 +26,25 @@ class _RunSessionPageState extends State<RunSessionPage> {
     final items = model.materializedItems(s);
     final start = s.startedAt;
 
+    // Group checklist items by template for visual separation
+    final Map<String, List<ChecklistItemTemplate>> byTpl = {};
+    for (final it in items) {
+      byTpl.putIfAbsent(it.checklistTemplateId, () => []).add(it);
+    }
+    final List<_Row> rows = [];
+    byTpl.forEach((tplId, list) {
+      final tpl = model.data.templates.firstWhere((t) => t.id == tplId);
+      list.sort((a, b) => a.order.compareTo(b.order));
+      rows.add(_Row.header(tpl.name));
+      for (final it in list) {
+        rows.add(_Row.item(it));
+      }
+    });
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          '${s.title} • ${fmtRel(DateTime.now().toUtc().difference(start))}',
+          '${s.title}  •  ${fmtRel(DateTime.now().toUtc().difference(start))}',
         ),
         actions: [
           IconButton(
@@ -57,6 +71,7 @@ class _RunSessionPageState extends State<RunSessionPage> {
       ),
       body: Row(
         children: [
+          // Checklist (grouped by template with headers)
           Expanded(
             flex: 3,
             child: Column(
@@ -72,33 +87,50 @@ class _RunSessionPageState extends State<RunSessionPage> {
                 const Divider(height: 1),
                 Expanded(
                   child: ListView.builder(
-                    itemCount: items.length,
+                    itemCount: rows.length,
                     itemBuilder: (_, i) {
-                      final it = items[i];
-                      final template = model.data.templates.firstWhere(
-                        (t) => t.id == it.checklistTemplateId,
-                      );
-                      final r = model.runState(s.id, it.id);
-                      final checked = (r?.value == true);
-                      return ListTile(
-                        dense: true,
-                        leading: Checkbox(
-                          value: checked,
-                          onChanged: (v) =>
-                              model.setRunValue(s.id, it, v == true),
-                        ),
-                        title: Text(it.text),
-                        subtitle: Text(template.name),
-                        trailing: r?.timestamp != null
-                            ? Text(
-                                TimeOfDay.fromDateTime(
-                                  r!.timestamp!.toLocal(),
-                                ).format(context),
-                              )
-                            : null,
-                        onTap: () =>
-                            model.setRunValue(s.id, it, !(r?.value == true)),
-                      );
+                      final row = rows[i];
+                      if (row.isHeader) {
+                        return Container(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceVariant.withOpacity(0.4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          child: Text(
+                            row.headerTitle!,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        );
+                      } else {
+                        final it = row.item!;
+                        final r = model.runState(s.id, it.id);
+                        final checked = (r?.value == true);
+                        final template = model.data.templates.firstWhere(
+                          (t) => t.id == it.checklistTemplateId,
+                        );
+                        return ListTile(
+                          dense: true,
+                          leading: Checkbox(
+                            value: checked,
+                            onChanged: (v) =>
+                                model.setRunValue(s.id, it, v == true),
+                          ),
+                          title: Text(it.text),
+                          subtitle: Text(template.name),
+                          trailing: r?.timestamp != null
+                              ? Text(
+                                  TimeOfDay.fromDateTime(
+                                    r!.timestamp!.toLocal(),
+                                  ).format(context),
+                                )
+                              : null,
+                          onTap: () =>
+                              model.setRunValue(s.id, it, !(r?.value == true)),
+                        );
+                      }
                     },
                   ),
                 ),
@@ -106,6 +138,7 @@ class _RunSessionPageState extends State<RunSessionPage> {
             ),
           ),
           const VerticalDivider(width: 1),
+          // Event log (with quick-add & merged timeline)
           Expanded(
             flex: 2,
             child: Column(
@@ -125,6 +158,8 @@ class _RunSessionPageState extends State<RunSessionPage> {
                       Expanded(
                         child: TextField(
                           controller: eventCtrl,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (_) => _addEvent(context, s.id),
                           decoration: const InputDecoration(
                             hintText:
                                 'Type event… (e.g., "GPS loss", "Dive 40°", "Max 70 m/s")',
@@ -133,12 +168,7 @@ class _RunSessionPageState extends State<RunSessionPage> {
                       ),
                       const SizedBox(width: 8),
                       FilledButton(
-                        onPressed: () {
-                          final txt = eventCtrl.text.trim();
-                          if (txt.isEmpty) return;
-                          model.addEvent(s.id, txt);
-                          eventCtrl.clear();
-                        },
+                        onPressed: () => _addEvent(context, s.id),
                         child: const Text('Add'),
                       ),
                     ],
@@ -149,10 +179,12 @@ class _RunSessionPageState extends State<RunSessionPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Wrap(
                     spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       _QuickEventButton(
                         label: 'GPS loss',
-                        onTap: () => model.addEvent(
+                        onTap: () => context.read<AppModel>().addEvent(
                           s.id,
                           'GPS loss',
                           tags: ['gps'],
@@ -161,33 +193,93 @@ class _RunSessionPageState extends State<RunSessionPage> {
                       ),
                       _QuickEventButton(
                         label: 'Mode change',
-                        onTap: () =>
-                            model.addEvent(s.id, 'Mode change', tags: ['mode']),
+                        onTap: () => context.read<AppModel>().addEvent(
+                          s.id,
+                          'Mode change',
+                          tags: ['mode'],
+                        ),
                       ),
                       _QuickEventButton(
                         label: 'Abort',
-                        onTap: () =>
-                            model.addEvent(s.id, 'Abort', severity: 'crit'),
+                        onTap: () => context.read<AppModel>().addEvent(
+                          s.id,
+                          'Abort',
+                          severity: 'crit',
+                        ),
                       ),
                       _QuickEventButton(
                         label: 'Takeoff',
-                        onTap: () =>
-                            model.addEvent(s.id, 'Takeoff', tags: ['phase']),
+                        onTap: () => context.read<AppModel>().addEvent(
+                          s.id,
+                          'Takeoff',
+                          tags: ['phase'],
+                        ),
                       ),
                       _QuickEventButton(
                         label: 'Landing',
-                        onTap: () =>
-                            model.addEvent(s.id, 'Landing', tags: ['phase']),
+                        onTap: () => context.read<AppModel>().addEvent(
+                          s.id,
+                          'Landing',
+                          tags: ['phase'],
+                        ),
+                      ),
+                      // custom quick buttons
+                      ..._quickCustom.map(
+                        (lbl) => _QuickEventButton(
+                          label: lbl,
+                          onTap: () =>
+                              context.read<AppModel>().addEvent(s.id, lbl),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Add quick button',
+                        onPressed: () async {
+                          final lbl = await _promptForLabel(context);
+                          if (lbl != null && lbl.trim().isNotEmpty)
+                            setState(() => _quickCustom.add(lbl.trim()));
+                        },
+                        icon: const Icon(Icons.add),
                       ),
                     ],
                   ),
                 ),
                 const Divider(height: 16),
                 Expanded(
-                  child: _EventsList(flightSessionId: s.id, start: start),
+                  child: _TimelineList(flightSessionId: s.id, start: start),
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _addEvent(BuildContext context, String sessionId) {
+    final txt = eventCtrl.text.trim();
+    if (txt.isEmpty) return;
+    context.read<AppModel>().addEvent(sessionId, txt);
+    eventCtrl.clear();
+  }
+
+  Future<String?> _promptForLabel(BuildContext context) async {
+    final c = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('New quick event'),
+        content: TextField(
+          controller: c,
+          decoration: const InputDecoration(labelText: 'Button label'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, c.text),
+            child: const Text('Add'),
           ),
         ],
       ),
@@ -218,9 +310,17 @@ class _RunSessionPageState extends State<RunSessionPage> {
           .map((e) => e.toJson())
           .toList(),
     };
-    await f.writeAsString(const JsonEncoder.withIndent(' ').convert(obj));
+    await f.writeAsString(const JsonEncoder.withIndent('  ').convert(obj));
     return f;
   }
+}
+
+class _Row {
+  final String? headerTitle;
+  final ChecklistItemTemplate? item;
+  const _Row.header(this.headerTitle) : item = null;
+  const _Row.item(this.item) : headerTitle = null;
+  bool get isHeader => headerTitle != null;
 }
 
 class _QuickEventButton extends StatelessWidget {
@@ -233,31 +333,76 @@ class _QuickEventButton extends StatelessWidget {
   }
 }
 
-class _EventsList extends StatelessWidget {
+class _TimelineEntry {
+  _TimelineEntry(this.ts, this.kind, this.title, this.subtitle, this.icon);
+  final DateTime ts;
+  final String kind;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+}
+
+class _TimelineList extends StatelessWidget {
   final String flightSessionId;
   final DateTime start;
-  const _EventsList({required this.flightSessionId, required this.start});
+  const _TimelineList({required this.flightSessionId, required this.start});
   @override
   Widget build(BuildContext context) {
     final model = context.watch<AppModel>();
-    final evs = model.eventsFor(flightSessionId);
+    final evs = model
+        .eventsFor(flightSessionId)
+        .map(
+          (e) => _TimelineEntry(
+            e.timestamp,
+            'event',
+            e.text,
+            e.tags.join(', '),
+            switch (e.severity) {
+              'crit' => Icons.error,
+              'warn' => Icons.warning,
+              _ => Icons.info_outline,
+            },
+          ),
+        );
+
+    final checks = model.data.runItems
+        .where(
+          (r) =>
+              r.flightSessionId == flightSessionId &&
+              r.timestamp != null &&
+              r.value == true,
+        )
+        .map((r) {
+          final it = model.data.items.firstWhere(
+            (i) => i.id == r.templateItemId,
+          );
+          final tpl = model.data.templates.firstWhere(
+            (t) => t.id == it.checklistTemplateId,
+          );
+          return _TimelineEntry(
+            r.timestamp!,
+            'check',
+            '✓ ${it.text}',
+            tpl.name,
+            Icons.check_circle_outline,
+          );
+        });
+
+    final all = [...evs, ...checks]..sort((a, b) => a.ts.compareTo(b.ts));
+
     return ListView.separated(
-      itemCount: evs.length,
+      itemCount: all.length,
       separatorBuilder: (_, __) => const Divider(height: 1),
       itemBuilder: (_, i) {
-        final e = evs[i];
-        final rel = e.timestamp.difference(start);
+        final e = all[i];
+        final rel = e.ts.difference(start);
         return ListTile(
           dense: true,
-          title: Text(e.text),
+          leading: Icon(e.icon),
+          title: Text(e.title),
           subtitle: Text(
-            '${fmtAbs(e.timestamp)} • ${fmtRel(rel)} • ${e.tags.join(', ')}',
+            '${fmtAbs(e.ts)}  •  ${fmtRel(rel)}${e.subtitle.isNotEmpty ? '  •  ${e.subtitle}' : ''}',
           ),
-          leading: Icon(switch (e.severity) {
-            'crit' => Icons.error,
-            'warn' => Icons.warning,
-            _ => Icons.info_outline,
-          }),
         );
       },
     );

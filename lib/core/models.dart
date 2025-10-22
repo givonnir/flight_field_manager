@@ -1,7 +1,3 @@
-// # =====================
-// # lib/core/models.dart
-// # =====================
-
 import 'package:flight_field_manager/core/util.dart';
 
 enum ItemType { check, note, number, choice }
@@ -11,14 +7,9 @@ class SetupProfile {
   String name;
   List<String> flags; // e.g., ['payload', 'fpv']
   SetupProfile({required this.id, required this.name, required this.flags});
-  factory SetupProfile.newProfile(String name, List<String> flags) =>
-      SetupProfile(id: newId(), name: name, flags: flags);
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'flags': flags};
-  factory SetupProfile.fromJson(Map<String, dynamic> j) => SetupProfile(
-    id: j['id'],
-    name: j['name'],
-    flags: List<String>.from(j['flags'] ?? []),
-  );
+  factory SetupProfile.newProfile(String name, List<String> flags) => SetupProfile(id: newId(), name: name, flags: flags);
+  Map<String, dynamic> toJson() => { 'id': id, 'name': name, 'flags': flags };
+  factory SetupProfile.fromJson(Map<String, dynamic> j) => SetupProfile(id: j['id'], name: j['name'], flags: List<String>.from(j['flags'] ?? []));
 }
 
 class ChecklistTemplate {
@@ -27,30 +18,10 @@ class ChecklistTemplate {
   String category; // e.g., "Pre-Flight", "First Flight"
   int version;
   bool isActive;
-  ChecklistTemplate({
-    required this.id,
-    required this.name,
-    required this.category,
-    this.version = 1,
-    this.isActive = true,
-  });
-  factory ChecklistTemplate.newTemplate(String name, String category) =>
-      ChecklistTemplate(id: newId(), name: name, category: category);
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'name': name,
-    'category': category,
-    'version': version,
-    'isActive': isActive,
-  };
-  factory ChecklistTemplate.fromJson(Map<String, dynamic> j) =>
-      ChecklistTemplate(
-        id: j['id'],
-        name: j['name'],
-        category: j['category'],
-        version: j['version'] ?? 1,
-        isActive: j['isActive'] ?? true,
-      );
+  ChecklistTemplate({required this.id, required this.name, required this.category, this.version = 1, this.isActive = true});
+  factory ChecklistTemplate.newTemplate(String name, String category) => ChecklistTemplate(id: newId(), name: name, category: category);
+  Map<String, dynamic> toJson() => { 'id': id, 'name': name, 'category': category, 'version': version, 'isActive': isActive };
+  factory ChecklistTemplate.fromJson(Map<String, dynamic> j) => ChecklistTemplate(id: j['id'], name: j['name'], category: j['category'], version: j['version'] ?? 1, isActive: j['isActive'] ?? true);
 }
 
 class ChecklistItemTemplate {
@@ -60,28 +31,9 @@ class ChecklistItemTemplate {
   ItemType type;
   List<String> requiredFlags; // item appears only if setup has these flags
   int order;
-  ChecklistItemTemplate({
-    required this.id,
-    required this.checklistTemplateId,
-    required this.text,
-    this.type = ItemType.check,
-    this.requiredFlags = const [],
-    this.order = 0,
-  });
-  factory ChecklistItemTemplate.newItem({
-    required String checklistTemplateId,
-    required String text,
-    ItemType type = ItemType.check,
-    List<String> requiredFlags = const [],
-    int order = 0,
-  }) => ChecklistItemTemplate(
-    id: newId(),
-    checklistTemplateId: checklistTemplateId,
-    text: text,
-    type: type,
-    requiredFlags: requiredFlags,
-    order: order,
-  );
+  ChecklistItemTemplate({required this.id, required this.checklistTemplateId, required this.text, this.type = ItemType.check, this.requiredFlags = const [], this.order = 0});
+  factory ChecklistItemTemplate.newItem({required String checklistTemplateId, required String text, ItemType type = ItemType.check, List<String> requiredFlags = const [], int order = 0})
+    => ChecklistItemTemplate(id: newId(), checklistTemplateId: checklistTemplateId, text: text, type: type, requiredFlags: requiredFlags, order: order);
   Map<String, dynamic> toJson() => {
     'id': id,
     'checklistTemplateId': checklistTemplateId,
@@ -90,18 +42,14 @@ class ChecklistItemTemplate {
     'requiredFlags': requiredFlags,
     'order': order,
   };
-  factory ChecklistItemTemplate.fromJson(Map<String, dynamic> j) =>
-      ChecklistItemTemplate(
-        id: j['id'],
-        checklistTemplateId: j['checklistTemplateId'],
-        text: j['text'],
-        type: ItemType.values.firstWhere(
-          (e) => e.name == j['type'],
-          orElse: () => ItemType.check,
-        ),
-        requiredFlags: List<String>.from(j['requiredFlags'] ?? []),
-        order: j['order'] ?? 0,
-      );
+  factory ChecklistItemTemplate.fromJson(Map<String, dynamic> j) => ChecklistItemTemplate(
+    id: j['id'],
+    checklistTemplateId: j['checklistTemplateId'],
+    text: j['text'],
+    type: ItemType.values.firstWhere((e) => e.name == j['type'], orElse: () => ItemType.check),
+    requiredFlags: List<String>.from(j['requiredFlags'] ?? []),
+    order: j['order'] ?? 0,
+  );
 }
 
 class FlightSession {
@@ -112,28 +60,9 @@ class FlightSession {
   DateTime startedAt;
   DateTime? endedAt;
   List<String> checklistTemplateIds;
-  FlightSession({
-    required this.id,
-    required this.title,
-    required this.airframe,
-    required this.setupProfileId,
-    required this.startedAt,
-    this.endedAt,
-    required this.checklistTemplateIds,
-  });
-  factory FlightSession.newSession({
-    required String title,
-    required String airframe,
-    required String setupProfileId,
-    required List<String> checklistTemplateIds,
-  }) => FlightSession(
-    id: newId(),
-    title: title,
-    airframe: airframe,
-    setupProfileId: setupProfileId,
-    startedAt: nowUtc(),
-    checklistTemplateIds: checklistTemplateIds,
-  );
+  FlightSession({required this.id, required this.title, required this.airframe, required this.setupProfileId, required this.startedAt, this.endedAt, required this.checklistTemplateIds});
+  factory FlightSession.newSession({required String title, required String airframe, required String setupProfileId, required List<String> checklistTemplateIds})
+    => FlightSession(id: newId(), title: title, airframe: airframe, setupProfileId: setupProfileId, startedAt: nowUtc(), checklistTemplateIds: checklistTemplateIds);
   Map<String, dynamic> toJson() => {
     'id': id,
     'title': title,
@@ -160,21 +89,9 @@ class RunChecklistItem {
   String templateItemId;
   dynamic value; // bool/string/number depending on type
   DateTime? timestamp;
-  RunChecklistItem({
-    required this.id,
-    required this.flightSessionId,
-    required this.templateItemId,
-    this.value,
-    this.timestamp,
-  });
-  factory RunChecklistItem.newRunItem({
-    required String flightSessionId,
-    required String templateItemId,
-  }) => RunChecklistItem(
-    id: newId(),
-    flightSessionId: flightSessionId,
-    templateItemId: templateItemId,
-  );
+  RunChecklistItem({required this.id, required this.flightSessionId, required this.templateItemId, this.value, this.timestamp});
+  factory RunChecklistItem.newRunItem({required String flightSessionId, required String templateItemId})
+    => RunChecklistItem(id: newId(), flightSessionId: flightSessionId, templateItemId: templateItemId);
   Map<String, dynamic> toJson() => {
     'id': id,
     'flightSessionId': flightSessionId,
@@ -183,13 +100,7 @@ class RunChecklistItem {
     'timestamp': timestamp?.toIso8601String(),
   };
   factory RunChecklistItem.fromJson(Map<String, dynamic> j) => RunChecklistItem(
-    id: j['id'],
-    flightSessionId: j['flightSessionId'],
-    templateItemId: j['templateItemId'],
-    value: j['value'],
-    timestamp: j['timestamp'] != null
-        ? DateTime.parse(j['timestamp']).toUtc()
-        : null,
+    id: j['id'], flightSessionId: j['flightSessionId'], templateItemId: j['templateItemId'], value: j['value'], timestamp: j['timestamp'] != null ? DateTime.parse(j['timestamp']).toUtc() : null,
   );
 }
 
@@ -200,27 +111,9 @@ class EventLogEntry {
   String text;
   List<String> tags;
   String severity; // info|warn|crit
-  EventLogEntry({
-    required this.id,
-    required this.flightSessionId,
-    required this.timestamp,
-    required this.text,
-    this.tags = const [],
-    this.severity = 'info',
-  });
-  factory EventLogEntry.newEntry({
-    required String flightSessionId,
-    required String text,
-    List<String> tags = const [],
-    String severity = 'info',
-  }) => EventLogEntry(
-    id: newId(),
-    flightSessionId: flightSessionId,
-    timestamp: nowUtc(),
-    text: text,
-    tags: tags,
-    severity: severity,
-  );
+  EventLogEntry({required this.id, required this.flightSessionId, required this.timestamp, required this.text, this.tags = const [], this.severity = 'info'});
+  factory EventLogEntry.newEntry({required String flightSessionId, required String text, List<String> tags = const [], String severity = 'info'})
+    => EventLogEntry(id: newId(), flightSessionId: flightSessionId, timestamp: nowUtc(), text: text, tags: tags, severity: severity);
   Map<String, dynamic> toJson() => {
     'id': id,
     'flightSessionId': flightSessionId,
@@ -230,12 +123,7 @@ class EventLogEntry {
     'severity': severity,
   };
   factory EventLogEntry.fromJson(Map<String, dynamic> j) => EventLogEntry(
-    id: j['id'],
-    flightSessionId: j['flightSessionId'],
-    timestamp: DateTime.parse(j['timestamp']).toUtc(),
-    text: j['text'],
-    tags: List<String>.from(j['tags'] ?? []),
-    severity: j['severity'] ?? 'info',
+    id: j['id'], flightSessionId: j['flightSessionId'], timestamp: DateTime.parse(j['timestamp']).toUtc(), text: j['text'], tags: List<String>.from(j['tags'] ?? []), severity: j['severity'] ?? 'info',
   );
 }
 
@@ -246,14 +134,7 @@ class AppData {
   List<FlightSession> sessions;
   List<RunChecklistItem> runItems;
   List<EventLogEntry> events;
-  AppData({
-    required this.setups,
-    required this.templates,
-    required this.items,
-    required this.sessions,
-    required this.runItems,
-    required this.events,
-  });
+  AppData({required this.setups, required this.templates, required this.items, required this.sessions, required this.runItems, required this.events});
   Map<String, dynamic> toJson() => {
     'setups': setups.map((e) => e.toJson()).toList(),
     'templates': templates.map((e) => e.toJson()).toList(),
@@ -263,26 +144,12 @@ class AppData {
     'events': events.map((e) => e.toJson()).toList(),
   };
   factory AppData.fromJson(Map<String, dynamic> j) => AppData(
-    setups: (j['setups'] as List? ?? [])
-        .map((e) => SetupProfile.fromJson(Map<String, dynamic>.from(e)))
-        .toList(),
-    templates: (j['templates'] as List? ?? [])
-        .map((e) => ChecklistTemplate.fromJson(Map<String, dynamic>.from(e)))
-        .toList(),
-    items: (j['items'] as List? ?? [])
-        .map(
-          (e) => ChecklistItemTemplate.fromJson(Map<String, dynamic>.from(e)),
-        )
-        .toList(),
-    sessions: (j['sessions'] as List? ?? [])
-        .map((e) => FlightSession.fromJson(Map<String, dynamic>.from(e)))
-        .toList(),
-    runItems: (j['runItems'] as List? ?? [])
-        .map((e) => RunChecklistItem.fromJson(Map<String, dynamic>.from(e)))
-        .toList(),
-    events: (j['events'] as List? ?? [])
-        .map((e) => EventLogEntry.fromJson(Map<String, dynamic>.from(e)))
-        .toList(),
+    setups: (j['setups'] as List? ?? []).map((e) => SetupProfile.fromJson(Map<String, dynamic>.from(e))).toList(),
+    templates: (j['templates'] as List? ?? []).map((e) => ChecklistTemplate.fromJson(Map<String, dynamic>.from(e))).toList(),
+    items: (j['items'] as List? ?? []).map((e) => ChecklistItemTemplate.fromJson(Map<String, dynamic>.from(e))).toList(),
+    sessions: (j['sessions'] as List? ?? []).map((e) => FlightSession.fromJson(Map<String, dynamic>.from(e))).toList(),
+    runItems: (j['runItems'] as List? ?? []).map((e) => RunChecklistItem.fromJson(Map<String, dynamic>.from(e))).toList(),
+    events: (j['events'] as List? ?? []).map((e) => EventLogEntry.fromJson(Map<String, dynamic>.from(e))).toList(),
   );
   static AppData fresh() {
     final sp = SetupProfile.newProfile('Baseline (no payload)', []);
@@ -290,37 +157,12 @@ class AppData {
     final t1 = ChecklistTemplate.newTemplate('Pre-Flight', 'Standard');
     final t2 = ChecklistTemplate.newTemplate('First Flight', 'Standard');
     final it = <ChecklistItemTemplate>[
-      ChecklistItemTemplate.newItem(
-        checklistTemplateId: t1.id,
-        text: 'Airframe inspection complete',
-        order: 1,
-      ),
-      ChecklistItemTemplate.newItem(
-        checklistTemplateId: t1.id,
-        text: 'Battery secured & voltage OK',
-        order: 2,
-      ),
-      ChecklistItemTemplate.newItem(
-        checklistTemplateId: t1.id,
-        text: 'Payload mounted & powered',
-        requiredFlags: ['payload'],
-        order: 3,
-      ),
-      ChecklistItemTemplate.newItem(
-        checklistTemplateId: t1.id,
-        text: 'Control surfaces correct (Manual)',
-        order: 4,
-      ),
-      ChecklistItemTemplate.newItem(
-        checklistTemplateId: t2.id,
-        text: 'Failsafe configured & tested',
-        order: 1,
-      ),
-      ChecklistItemTemplate.newItem(
-        checklistTemplateId: t2.id,
-        text: 'RTF comms recorded',
-        order: 2,
-      ),
+      ChecklistItemTemplate.newItem(checklistTemplateId: t1.id, text: 'Airframe inspection complete', order: 1),
+      ChecklistItemTemplate.newItem(checklistTemplateId: t1.id, text: 'Battery secured & voltage OK', order: 2),
+      ChecklistItemTemplate.newItem(checklistTemplateId: t1.id, text: 'Payload mounted & powered', requiredFlags: ['payload'], order: 3),
+      ChecklistItemTemplate.newItem(checklistTemplateId: t1.id, text: 'Control surfaces correct (Manual)', order: 4),
+      ChecklistItemTemplate.newItem(checklistTemplateId: t2.id, text: 'Failsafe configured & tested', order: 1),
+      ChecklistItemTemplate.newItem(checklistTemplateId: t2.id, text: 'RTF comms recorded', order: 2),
     ];
     return AppData(
       setups: [sp, sp2],
