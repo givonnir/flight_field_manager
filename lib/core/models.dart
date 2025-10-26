@@ -2,14 +2,45 @@ import 'package:flight_field_manager/core/util.dart';
 
 enum ItemType { check, note, number, choice }
 
+class FlagDef {
+  String id;
+  String name;
+  FlagDef({required this.id, required this.name});
+  factory FlagDef.newDef(String name) => FlagDef(id: newId(), name: name);
+  Map<String, dynamic> toJson() => { 'id': id, 'name': name };
+  factory FlagDef.fromJson(Map<String, dynamic> j) => FlagDef(id: j['id'], name: j['name']);
+}
+
+class AirframeType {
+  String id;
+  String name;
+  AirframeType({required this.id, required this.name});
+  factory AirframeType.newType(String name) => AirframeType(id: newId(), name: name);
+  Map<String, dynamic> toJson() => { 'id': id, 'name': name };
+  factory AirframeType.fromJson(Map<String, dynamic> j) => AirframeType(id: j['id'], name: j['name']);
+}
+
+class QuickEventPreset {
+  String id;
+  String label;
+  List<String> tags;
+  String severity; // info|warn|crit
+  String? group;
+  QuickEventPreset({required this.id, required this.label, this.tags = const [], this.severity = 'info', this.group});
+  factory QuickEventPreset.newPreset(String label, {List<String> tags = const [], String severity = 'info', String? group})
+    => QuickEventPreset(id: newId(), label: label, tags: tags, severity: severity, group: group);
+  Map<String, dynamic> toJson() => { 'id': id, 'label': label, 'tags': tags, 'severity': severity, 'group': group };
+  factory QuickEventPreset.fromJson(Map<String, dynamic> j) => QuickEventPreset(id: j['id'], label: j['label'], tags: List<String>.from(j['tags'] ?? []), severity: j['severity'] ?? 'info', group: j['group']);
+}
+
 class SetupProfile {
   String id;
   String name;
-  List<String> flags; // e.g., ['payload', 'fpv']
-  SetupProfile({required this.id, required this.name, required this.flags});
-  factory SetupProfile.newProfile(String name, List<String> flags) => SetupProfile(id: newId(), name: name, flags: flags);
-  Map<String, dynamic> toJson() => { 'id': id, 'name': name, 'flags': flags };
-  factory SetupProfile.fromJson(Map<String, dynamic> j) => SetupProfile(id: j['id'], name: j['name'], flags: List<String>.from(j['flags'] ?? []));
+  List<String> flagIds; // references FlagDef
+  SetupProfile({required this.id, required this.name, required this.flagIds});
+  factory SetupProfile.newProfile(String name, List<String> flagIds) => SetupProfile(id: newId(), name: name, flagIds: flagIds);
+  Map<String, dynamic> toJson() => { 'id': id, 'name': name, 'flagIds': flagIds };
+  factory SetupProfile.fromJson(Map<String, dynamic> j) => SetupProfile(id: j['id'], name: j['name'], flagIds: List<String>.from(j['flagIds'] ?? []));
 }
 
 class ChecklistTemplate {
@@ -29,17 +60,17 @@ class ChecklistItemTemplate {
   String checklistTemplateId;
   String text;
   ItemType type;
-  List<String> requiredFlags; // item appears only if setup has these flags
+  List<String> requiredFlagIds; // references FlagDef
   int order;
-  ChecklistItemTemplate({required this.id, required this.checklistTemplateId, required this.text, this.type = ItemType.check, this.requiredFlags = const [], this.order = 0});
-  factory ChecklistItemTemplate.newItem({required String checklistTemplateId, required String text, ItemType type = ItemType.check, List<String> requiredFlags = const [], int order = 0})
-    => ChecklistItemTemplate(id: newId(), checklistTemplateId: checklistTemplateId, text: text, type: type, requiredFlags: requiredFlags, order: order);
+  ChecklistItemTemplate({required this.id, required this.checklistTemplateId, required this.text, this.type = ItemType.check, this.requiredFlagIds = const [], this.order = 0});
+  factory ChecklistItemTemplate.newItem({required String checklistTemplateId, required String text, ItemType type = ItemType.check, List<String> requiredFlagIds = const [], int order = 0})
+    => ChecklistItemTemplate(id: newId(), checklistTemplateId: checklistTemplateId, text: text, type: type, requiredFlagIds: requiredFlagIds, order: order);
   Map<String, dynamic> toJson() => {
     'id': id,
     'checklistTemplateId': checklistTemplateId,
     'text': text,
     'type': type.name,
-    'requiredFlags': requiredFlags,
+    'requiredFlagIds': requiredFlagIds,
     'order': order,
   };
   factory ChecklistItemTemplate.fromJson(Map<String, dynamic> j) => ChecklistItemTemplate(
@@ -47,7 +78,7 @@ class ChecklistItemTemplate {
     checklistTemplateId: j['checklistTemplateId'],
     text: j['text'],
     type: ItemType.values.firstWhere((e) => e.name == j['type'], orElse: () => ItemType.check),
-    requiredFlags: List<String>.from(j['requiredFlags'] ?? []),
+    requiredFlagIds: List<String>.from(j['requiredFlagIds'] ?? []),
     order: j['order'] ?? 0,
   );
 }
@@ -55,18 +86,18 @@ class ChecklistItemTemplate {
 class FlightSession {
   String id;
   String title;
-  String airframe;
+  String airframeTypeId; // references AirframeType
   String setupProfileId;
   DateTime startedAt;
   DateTime? endedAt;
   List<String> checklistTemplateIds;
-  FlightSession({required this.id, required this.title, required this.airframe, required this.setupProfileId, required this.startedAt, this.endedAt, required this.checklistTemplateIds});
-  factory FlightSession.newSession({required String title, required String airframe, required String setupProfileId, required List<String> checklistTemplateIds})
-    => FlightSession(id: newId(), title: title, airframe: airframe, setupProfileId: setupProfileId, startedAt: nowUtc(), checklistTemplateIds: checklistTemplateIds);
+  FlightSession({required this.id, required this.title, required this.airframeTypeId, required this.setupProfileId, required this.startedAt, this.endedAt, required this.checklistTemplateIds});
+  factory FlightSession.newSession({required String title, required String airframeTypeId, required String setupProfileId, required List<String> checklistTemplateIds})
+    => FlightSession(id: newId(), title: title, airframeTypeId: airframeTypeId, setupProfileId: setupProfileId, startedAt: nowUtc(), checklistTemplateIds: checklistTemplateIds);
   Map<String, dynamic> toJson() => {
     'id': id,
     'title': title,
-    'airframe': airframe,
+    'airframeTypeId': airframeTypeId,
     'setupProfileId': setupProfileId,
     'startedAt': startedAt.toIso8601String(),
     'endedAt': endedAt?.toIso8601String(),
@@ -75,7 +106,7 @@ class FlightSession {
   factory FlightSession.fromJson(Map<String, dynamic> j) => FlightSession(
     id: j['id'],
     title: j['title'],
-    airframe: j['airframe'],
+    airframeTypeId: j['airframeTypeId'],
     setupProfileId: j['setupProfileId'],
     startedAt: DateTime.parse(j['startedAt']).toUtc(),
     endedAt: j['endedAt'] != null ? DateTime.parse(j['endedAt']).toUtc() : null,
@@ -128,14 +159,20 @@ class EventLogEntry {
 }
 
 class AppData {
+  List<FlagDef> flags;
+  List<AirframeType> airframes;
+  List<QuickEventPreset> quickEvents;
   List<SetupProfile> setups;
   List<ChecklistTemplate> templates;
   List<ChecklistItemTemplate> items;
   List<FlightSession> sessions;
   List<RunChecklistItem> runItems;
   List<EventLogEntry> events;
-  AppData({required this.setups, required this.templates, required this.items, required this.sessions, required this.runItems, required this.events});
+  AppData({required this.flags, required this.airframes, required this.quickEvents, required this.setups, required this.templates, required this.items, required this.sessions, required this.runItems, required this.events});
   Map<String, dynamic> toJson() => {
+    'flags': flags.map((e) => e.toJson()).toList(),
+    'airframes': airframes.map((e) => e.toJson()).toList(),
+    'quickEvents': quickEvents.map((e) => e.toJson()).toList(),
     'setups': setups.map((e) => e.toJson()).toList(),
     'templates': templates.map((e) => e.toJson()).toList(),
     'items': items.map((e) => e.toJson()).toList(),
@@ -144,6 +181,9 @@ class AppData {
     'events': events.map((e) => e.toJson()).toList(),
   };
   factory AppData.fromJson(Map<String, dynamic> j) => AppData(
+    flags: (j['flags'] as List? ?? []).map((e) => FlagDef.fromJson(Map<String, dynamic>.from(e))).toList(),
+    airframes: (j['airframes'] as List? ?? []).map((e) => AirframeType.fromJson(Map<String, dynamic>.from(e))).toList(),
+    quickEvents: (j['quickEvents'] as List? ?? []).map((e) => QuickEventPreset.fromJson(Map<String, dynamic>.from(e))).toList(),
     setups: (j['setups'] as List? ?? []).map((e) => SetupProfile.fromJson(Map<String, dynamic>.from(e))).toList(),
     templates: (j['templates'] as List? ?? []).map((e) => ChecklistTemplate.fromJson(Map<String, dynamic>.from(e))).toList(),
     items: (j['items'] as List? ?? []).map((e) => ChecklistItemTemplate.fromJson(Map<String, dynamic>.from(e))).toList(),
@@ -152,19 +192,37 @@ class AppData {
     events: (j['events'] as List? ?? []).map((e) => EventLogEntry.fromJson(Map<String, dynamic>.from(e))).toList(),
   );
   static AppData fresh() {
+    final fPayload = FlagDef.newDef('payload');
+    final fFpv = FlagDef.newDef('fpv');
+    final airframeA = AirframeType.newType('Fixed-wing');
+    final airframeB = AirframeType.newType('Quadcopter');
+
     final sp = SetupProfile.newProfile('Baseline (no payload)', []);
-    final sp2 = SetupProfile.newProfile('Payload mission', ['payload']);
+    final sp2 = SetupProfile.newProfile('Payload mission', [fPayload.id]);
+
     final t1 = ChecklistTemplate.newTemplate('Pre-Flight', 'Standard');
     final t2 = ChecklistTemplate.newTemplate('First Flight', 'Standard');
     final it = <ChecklistItemTemplate>[
       ChecklistItemTemplate.newItem(checklistTemplateId: t1.id, text: 'Airframe inspection complete', order: 1),
       ChecklistItemTemplate.newItem(checklistTemplateId: t1.id, text: 'Battery secured & voltage OK', order: 2),
-      ChecklistItemTemplate.newItem(checklistTemplateId: t1.id, text: 'Payload mounted & powered', requiredFlags: ['payload'], order: 3),
+      ChecklistItemTemplate.newItem(checklistTemplateId: t1.id, text: 'Payload mounted & powered', requiredFlagIds: [fPayload.id], order: 3),
       ChecklistItemTemplate.newItem(checklistTemplateId: t1.id, text: 'Control surfaces correct (Manual)', order: 4),
       ChecklistItemTemplate.newItem(checklistTemplateId: t2.id, text: 'Failsafe configured & tested', order: 1),
       ChecklistItemTemplate.newItem(checklistTemplateId: t2.id, text: 'RTF comms recorded', order: 2),
     ];
+
+    final quick = <QuickEventPreset>[
+      QuickEventPreset.newPreset('GPS loss', tags: ['gps'], severity: 'warn', group: 'Failures'),
+      QuickEventPreset.newPreset('Mode change', tags: ['mode'], group: 'Ops'),
+      QuickEventPreset.newPreset('Abort', severity: 'crit', group: 'Emergency'),
+      QuickEventPreset.newPreset('Takeoff', tags: ['phase'], group: 'Phases'),
+      QuickEventPreset.newPreset('Landing', tags: ['phase'], group: 'Phases'),
+    ];
+
     return AppData(
+      flags: [fPayload, fFpv],
+      airframes: [airframeA, airframeB],
+      quickEvents: quick,
       setups: [sp, sp2],
       templates: [t1, t2],
       items: it,

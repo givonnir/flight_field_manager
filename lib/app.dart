@@ -7,14 +7,13 @@ class FlightFieldManagerApp extends StatelessWidget {
   const FlightFieldManagerApp({super.key});
   @override
   Widget build(BuildContext context) {
-    // Ensure model is created
-    context.watch<AppModel>();
-    final darkScheme = ColorScheme.fromSeed(seedColor: Colors.indigo, brightness: Brightness.dark);
+    context.watch<AppModel>(); // ensure model
+    final dark = ColorScheme.fromSeed(seedColor: Colors.indigo, brightness: Brightness.dark);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Flight Field Manager',
       theme: ThemeData(
-        colorScheme: darkScheme,
+        colorScheme: dark,
         useMaterial3: true,
         visualDensity: VisualDensity.comfortable,
       ),

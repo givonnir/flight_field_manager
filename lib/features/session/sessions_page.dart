@@ -15,9 +15,10 @@ class SessionsPage extends StatelessWidget { const SessionsPage({super.key});
         separatorBuilder: (_, __) => const Divider(height: 1),
         itemBuilder: (_, i) {
           final s = sessions[i];
+          final airframeName = model.data.airframes.firstWhere((a) => a.id == s.airframeTypeId, orElse: ()=> model.data.airframes.first).name;
           return ListTile(
             title: Text(s.title),
-            subtitle: Text('${s.airframe} • ${fmtAbs(s.startedAt)}${s.endedAt!=null ? ' → ${fmtAbs(s.endedAt!)}' : ''}'),
+            subtitle: Text('$airframeName • ${fmtAbs(s.startedAt)}${s.endedAt!=null ? ' → ${fmtAbs(s.endedAt!)}' : ''}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RunSessionPage(sessionId: s.id))),
           );

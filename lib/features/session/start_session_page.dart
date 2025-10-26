@@ -8,14 +8,15 @@ import 'package:flight_field_manager/features/session/run_session_page.dart';
 class StartSessionPage extends StatefulWidget { const StartSessionPage({super.key}); @override State<StartSessionPage> createState() => _StartSessionPageState(); }
 class _StartSessionPageState extends State<StartSessionPage> {
   String? setupId;
+  String? airframeId;
   final titleCtrl = TextEditingController(text: 'Flight ${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}');
-  final airframeCtrl = TextEditingController(text: 'Test Airframe');
   final Set<String> chosenTemplates = {};
 
   @override
   Widget build(BuildContext context) {
     final model = context.watch<AppModel>();
     final setups = model.data.setups;
+    final airframes = model.data.airframes;
     final templates = model.data.templates.where((t) => t.isActive).toList();
 
     return Scaffold(
@@ -25,13 +26,19 @@ class _StartSessionPageState extends State<StartSessionPage> {
         children: [
           TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Session title')),
           const SizedBox(height: 12),
-          TextField(controller: airframeCtrl, decoration: const InputDecoration(labelText: 'Airframe')),
+          const Text('Airframe', style: TextStyle(fontWeight: FontWeight.bold)),
+          DropdownButtonFormField<String>(
+            value: airframeId,
+            onChanged: (v) => setState(() => airframeId = v),
+            items: airframes.map((a) => DropdownMenuItem(value: a.id, child: Text(a.name))).toList(),
+            decoration: const InputDecoration(hintText: 'Choose airframe type'),
+          ),
           const SizedBox(height: 12),
           const Text('Setup Profile', style: TextStyle(fontWeight: FontWeight.bold)),
           DropdownButtonFormField<String>(
             value: setupId,
             onChanged: (v) => setState(() => setupId = v),
-            items: setups.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.name}  [${s.flags.join(', ')}]'))).toList(),
+            items: setups.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
             decoration: const InputDecoration(hintText: 'Choose setup'),
           ),
           const SizedBox(height: 12),
@@ -41,10 +48,9 @@ class _StartSessionPageState extends State<StartSessionPage> {
             title: Text(t.name), subtitle: Text(t.category),
           )),
           const SizedBox(height: 16),
-          FilledButton.icon(onPressed: (setupId==null || chosenTemplates.isEmpty) ? null : (){
+          FilledButton.icon(onPressed: (setupId==null || chosenTemplates.isEmpty || airframeId==null) ? null : (){
             final setup = setups.firstWhere((s) => s.id == setupId);
-            final chosen = templates.where((t) => chosenTemplates.contains(t.id)).toList();
-            final s = model.startSession(title: titleCtrl.text.trim(), airframe: airframeCtrl.text.trim(), setup: setup, templates: chosen);
+            final s = model.startSession(title: titleCtrl.text.trim(), airframeTypeId: airframeId!, setup: setup, templates: templates.where((t) => chosenTemplates.contains(t.id)).toList());
             Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => RunSessionPage(sessionId: s.id)));
           }, icon: const Icon(Icons.play_arrow), label: const Text('Start')),
         ],

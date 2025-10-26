@@ -24,6 +24,12 @@ class StorageService {
       final f = await _getFile();
       final txt = await f.readAsString();
       final j = jsonDecode(txt) as Map<String, dynamic>;
+      // If legacy keys exist (flags/airframe as plain strings), reset to fresh to avoid parse errors.
+      if ((j['setups'] as List? ?? []).any((e) => e is Map && e.containsKey('flags'))
+          || (j['items'] as List? ?? []).any((e) => e is Map && e.containsKey('requiredFlags'))
+          || (j['sessions'] as List? ?? []).any((e) => e is Map && e.containsKey('airframe'))) {
+        return AppData.fresh();
+      }
       return AppData.fromJson(j);
     } catch (_) {
       try {

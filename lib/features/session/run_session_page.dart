@@ -41,6 +41,8 @@ class _RunSessionPageState extends State<RunSessionPage> {
       }
     });
 
+    final quick = model.data.quickEvents;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -182,48 +184,18 @@ class _RunSessionPageState extends State<RunSessionPage> {
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      _QuickEventButton(
-                        label: 'GPS loss',
-                        onTap: () => context.read<AppModel>().addEvent(
-                          s.id,
-                          'GPS loss',
-                          tags: ['gps'],
-                          severity: 'warn',
+                      ...quick.map(
+                        (q) => _QuickEventButton(
+                          label: q.label,
+                          onTap: () => context.read<AppModel>().addEvent(
+                            s.id,
+                            q.label,
+                            tags: q.tags,
+                            severity: q.severity,
+                          ),
                         ),
                       ),
-                      _QuickEventButton(
-                        label: 'Mode change',
-                        onTap: () => context.read<AppModel>().addEvent(
-                          s.id,
-                          'Mode change',
-                          tags: ['mode'],
-                        ),
-                      ),
-                      _QuickEventButton(
-                        label: 'Abort',
-                        onTap: () => context.read<AppModel>().addEvent(
-                          s.id,
-                          'Abort',
-                          severity: 'crit',
-                        ),
-                      ),
-                      _QuickEventButton(
-                        label: 'Takeoff',
-                        onTap: () => context.read<AppModel>().addEvent(
-                          s.id,
-                          'Takeoff',
-                          tags: ['phase'],
-                        ),
-                      ),
-                      _QuickEventButton(
-                        label: 'Landing',
-                        onTap: () => context.read<AppModel>().addEvent(
-                          s.id,
-                          'Landing',
-                          tags: ['phase'],
-                        ),
-                      ),
-                      // custom quick buttons
+                      // custom quick buttons (session local)
                       ..._quickCustom.map(
                         (lbl) => _QuickEventButton(
                           label: lbl,
@@ -232,7 +204,7 @@ class _RunSessionPageState extends State<RunSessionPage> {
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Add quick button',
+                        tooltip: 'Add quick button (session)',
                         onPressed: () async {
                           final lbl = await _promptForLabel(context);
                           if (lbl != null && lbl.trim().isNotEmpty)
@@ -295,6 +267,9 @@ class _RunSessionPageState extends State<RunSessionPage> {
       'session': s.toJson(),
       'setup': model.data.setups
           .firstWhere((x) => x.id == s.setupProfileId)
+          .toJson(),
+      'airframe': model.data.airframes
+          .firstWhere((a) => a.id == s.airframeTypeId)
           .toJson(),
       'templates': model.data.templates
           .where((t) => s.checklistTemplateIds.contains(t.id))

@@ -5,6 +5,7 @@ import 'package:flight_field_manager/features/session/start_session_page.dart';
 import 'package:flight_field_manager/features/session/sessions_page.dart';
 import 'package:flight_field_manager/features/templates/templates_page.dart';
 import 'package:flight_field_manager/features/setups/setups_page.dart';
+import 'package:flight_field_manager/features/settings/settings_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -23,12 +24,13 @@ class HomePage extends StatelessWidget {
               OutlinedButton.icon(onPressed: () => _openSessions(context), icon: const Icon(Icons.history), label: Text('Open Sessions (${model.data.sessions.length})')),
               OutlinedButton.icon(onPressed: () => _openTemplates(context), icon: const Icon(Icons.checklist), label: Text('Templates (${model.data.templates.length})')),
               OutlinedButton.icon(onPressed: () => _openSetups(context), icon: const Icon(Icons.tune), label: Text('Setups (${model.data.setups.length})')),
+              OutlinedButton.icon(onPressed: () => _openSettings(context), icon: const Icon(Icons.settings), label: const Text('Settings')),
             ]),
             const SizedBox(height: 24),
             const Text('Quick Tips:', style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            const Text('• Start a session → choose a Setup → select checklists → run checklist & log events.'),
-            const Text('• Items that require flags (e.g., payload) only appear when the Setup includes them.'),
+            const Text('• Start a session → choose Airframe & Setup → select checklists → run & log.'),
+            const Text('• Flags (filters) and Quick Events are managed in Settings to prevent typos.'),
             const Text('• Data autosaves to a single JSON file in your app data folder.'),
           ],
         ),
@@ -40,4 +42,5 @@ class HomePage extends StatelessWidget {
   void _openSessions(BuildContext context) { Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SessionsPage())); }
   void _openTemplates(BuildContext context) { Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TemplatesPage())); }
   void _openSetups(BuildContext context) { Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SetupsPage())); }
+  void _openSettings(BuildContext context) { Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage())); }
 }
