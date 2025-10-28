@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flight_field_manager/features/session/compact_overlay_page.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flight_field_manager/core/app_model.dart';
@@ -49,6 +50,21 @@ class _RunSessionPageState extends State<RunSessionPage> {
           '${s.title}  •  ${fmtRel(DateTime.now().toUtc().difference(start))}',
         ),
         actions: [
+          IconButton(
+            tooltip: 'Compact on-top window',
+            onPressed: () async {
+              // Show the compact overlay as a new page (same process)
+              if (!mounted) return;
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  fullscreenDialog: true,
+                  builder: (_) => CompactOverlayPage(sessionId: s.id),
+                ),
+              );
+            },
+            icon: const Icon(Icons.push_pin),
+          ),
+
           IconButton(
             onPressed: () async {
               final f = await _exportSessionJson(context);
