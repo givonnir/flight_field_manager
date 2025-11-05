@@ -8,6 +8,8 @@ import 'package:flight_field_manager/core/app_model.dart';
 import 'package:flight_field_manager/core/models.dart';
 import 'package:flight_field_manager/core/util.dart';
 import 'package:path_provider/path_provider.dart';
+// If you added compact overlay earlier, keep this import; otherwise you can remove.
+// import 'package:flight_field_manager/features/session/compact_overlay_page.dart';
 
 class RunSessionPage extends StatefulWidget {
   final String sessionId;
@@ -38,7 +40,7 @@ class _RunSessionPageState extends State<RunSessionPage> {
       list.sort((a, b) => a.order.compareTo(b.order));
       rows.add(_Row.header(tpl.name));
       for (final it in list) {
-        rows.add(_Row.item(it));
+        rows.add(_Row.item(it, tpl));
       }
     });
 
@@ -52,9 +54,7 @@ class _RunSessionPageState extends State<RunSessionPage> {
         actions: [
           IconButton(
             tooltip: 'Compact on-top window',
-            onPressed: () async {
-              // Show the compact overlay as a new page (same process)
-              if (!mounted) return;
+            onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
                   fullscreenDialog: true,
@@ -74,6 +74,7 @@ class _RunSessionPageState extends State<RunSessionPage> {
               ).showSnackBar(SnackBar(content: Text('Exported to: ${f.path}')));
             },
             icon: const Icon(Icons.file_download),
+            tooltip: 'Export session JSON',
           ),
           IconButton(
             onPressed: () {
@@ -84,7 +85,21 @@ class _RunSessionPageState extends State<RunSessionPage> {
               setState(() {});
             },
             icon: const Icon(Icons.stop_circle_outlined),
+            tooltip: 'End session',
           ),
+          // If you implemented compact overlay:
+          // IconButton(
+          //   tooltip: 'Compact on-top window',
+          //   onPressed: () {
+          //     Navigator.of(context).push(
+          //       MaterialPageRoute(
+          //         fullscreenDialog: true,
+          //         builder: (_) => CompactOverlayPage(sessionId: s.id),
+          //       ),
+          //     );
+          //   },
+          //   icon: const Icon(Icons.push_pin),
+          // ),
         ],
       ),
       body: Row(
@@ -124,30 +139,8 @@ class _RunSessionPageState extends State<RunSessionPage> {
                         );
                       } else {
                         final it = row.item!;
-                        final r = model.runState(s.id, it.id);
-                        final checked = (r?.value == true);
-                        final template = model.data.templates.firstWhere(
-                          (t) => t.id == it.checklistTemplateId,
-                        );
-                        return ListTile(
-                          dense: true,
-                          leading: Checkbox(
-                            value: checked,
-                            onChanged: (v) =>
-                                model.setRunValue(s.id, it, v == true),
-                          ),
-                          title: Text(it.text),
-                          subtitle: Text(template.name),
-                          trailing: r?.timestamp != null
-                              ? Text(
-                                  TimeOfDay.fromDateTime(
-                                    r!.timestamp!.toLocal(),
-                                  ).format(context),
-                                )
-                              : null,
-                          onTap: () =>
-                              model.setRunValue(s.id, it, !(r?.value == true)),
-                        );
+                        final tpl = row.template!;
+                        return _buildItemTile(context, model, s, it, tpl);
                       }
                     },
                   ),
@@ -223,8 +216,9 @@ class _RunSessionPageState extends State<RunSessionPage> {
                         tooltip: 'Add quick button (session)',
                         onPressed: () async {
                           final lbl = await _promptForLabel(context);
-                          if (lbl != null && lbl.trim().isNotEmpty)
+                          if (lbl != null && lbl.trim().isNotEmpty) {
                             setState(() => _quickCustom.add(lbl.trim()));
+                          }
                         },
                         icon: const Icon(Icons.add),
                       ),
@@ -241,6 +235,138 @@ class _RunSessionPageState extends State<RunSessionPage> {
         ],
       ),
     );
+  }
+
+  Widget _buildItemTile(
+    BuildContext context,
+    AppModel model,
+    FlightSession s,
+    ChecklistItemTemplate it,
+    ChecklistTemplate template,
+  ) {
+    final r = model.runState(s.id, it.id);
+
+    Widget trailingTs(DateTime? ts) => ts != null
+        ? Text(TimeOfDay.fromDateTime(ts.toLocal()).format(context))
+        : const SizedBox.shrink();
+
+    switch (it.type) {
+      case ItemType.check:
+        return ListTile(
+          dense: true,
+          leading: Checkbox(
+            value: r?.value == true,
+            onChanged: (v) => model.setRunValue(s.id, it, v == true),
+          ),
+          title: Text(it.text),
+          subtitle: Text(template.name),
+          trailing: trailingTs(r?.timestamp),
+          onTap: () => model.setRunValue(s.id, it, !(r?.value == true)),
+        );
+
+      case ItemType.number:
+        {
+          final ctrl = TextEditingController(
+            text: (r?.value is num)
+                ? (r!.value.toString())
+                : (it.defaultValue?.toString() ?? ''),
+          );
+          return ListTile(
+            dense: true,
+            title: Row(
+              children: [
+                Expanded(child: Text(it.text)),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 130,
+                  child: TextField(
+                    controller: ctrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      hintText: it.placeholder,
+                      suffixText: it.unit,
+                      isDense: true,
+                    ),
+                    onSubmitted: (v) {
+                      final val = double.tryParse(v.trim());
+                      if (val == null) return;
+                      if (it.minValue != null && val < it.minValue!) return;
+                      if (it.maxValue != null && val > it.maxValue!) return;
+                      model.setRunValue(s.id, it, val);
+                    },
+                  ),
+                ),
+              ],
+            ),
+            subtitle: Text(
+              [
+                template.name,
+                if (it.minValue != null || it.maxValue != null)
+                  'Range: ${it.minValue ?? '−∞'}..${it.maxValue ?? '+∞'} ${it.unit ?? ''}'
+                      .trim(),
+              ].join(' • '),
+            ),
+            trailing: trailingTs(r?.timestamp),
+          );
+        }
+
+      case ItemType.choice:
+        {
+          final opts = (it.choices ?? const []);
+          String? cur = (r?.value as String?) ?? (it.defaultValue as String?);
+          return ListTile(
+            dense: true,
+            title: Text(it.text),
+            subtitle: Text(template.name),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButton<String>(
+                  value: opts.contains(cur) ? cur : null,
+                  hint: const Text('Select'),
+                  items: opts
+                      .map((o) => DropdownMenuItem(value: o, child: Text(o)))
+                      .toList(),
+                  onChanged: (v) => model.setRunValue(s.id, it, v),
+                ),
+                const SizedBox(width: 8),
+                trailingTs(r?.timestamp),
+              ],
+            ),
+          );
+        }
+
+      case ItemType.note:
+        {
+          final ctrl = TextEditingController(
+            text: (r?.value as String?) ?? (it.defaultValue as String? ?? ''),
+          );
+          return ListTile(
+            dense: true,
+            title: Text(it.text),
+            subtitle: TextField(
+              controller: ctrl,
+              minLines: 1,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: it.placeholder ?? 'Type note…',
+                isDense: true,
+              ),
+              onSubmitted: (v) => model.setRunValue(
+                s.id,
+                it,
+                v.trim().isEmpty ? null : v.trim(),
+              ),
+              onEditingComplete: () => model.setRunValue(
+                s.id,
+                it,
+                ctrl.text.trim().isEmpty ? null : ctrl.text.trim(),
+              ),
+            ),
+            trailing: trailingTs(r?.timestamp),
+          );
+        }
+    }
   }
 
   void _addEvent(BuildContext context, String sessionId) {
@@ -309,8 +435,9 @@ class _RunSessionPageState extends State<RunSessionPage> {
 class _Row {
   final String? headerTitle;
   final ChecklistItemTemplate? item;
-  const _Row.header(this.headerTitle) : item = null;
-  const _Row.item(this.item) : headerTitle = null;
+  final ChecklistTemplate? template;
+  const _Row.header(this.headerTitle) : item = null, template = null;
+  const _Row.item(this.item, this.template) : headerTitle = null;
   bool get isHeader => headerTitle != null;
 }
 
@@ -338,6 +465,7 @@ class _TimelineList extends StatelessWidget {
   final DateTime start;
   const _TimelineList({required this.flightSessionId, required this.start});
   @override
+  @override
   Widget build(BuildContext context) {
     final model = context.watch<AppModel>();
     final evs = model
@@ -356,30 +484,69 @@ class _TimelineList extends StatelessWidget {
           ),
         );
 
-    final checks = model.data.runItems
+    // NEW: include number/choice/note updates; keep checks only when true (ticked)
+    final runs = model.data.runItems
         .where(
-          (r) =>
-              r.flightSessionId == flightSessionId &&
-              r.timestamp != null &&
-              r.value == true,
+          (r) => r.flightSessionId == flightSessionId && r.timestamp != null,
         )
-        .map((r) {
+        .expand<_TimelineEntry>((r) {
           final it = model.data.items.firstWhere(
             (i) => i.id == r.templateItemId,
           );
           final tpl = model.data.templates.firstWhere(
             (t) => t.id == it.checklistTemplateId,
           );
-          return _TimelineEntry(
-            r.timestamp!,
-            'check',
-            '✓ ${it.text}',
-            tpl.name,
-            Icons.check_circle_outline,
-          );
+
+          // Checks: only show when checked true (same as before)
+          if (it.type == ItemType.check) {
+            if (r.value == true) {
+              return [
+                _TimelineEntry(
+                  r.timestamp!,
+                  'check',
+                  '✓ ${it.text}',
+                  tpl.name,
+                  Icons.check_circle_outline,
+                ),
+              ];
+            }
+            return const []; // unchecked updates not shown
+          }
+
+          // Number / Choice / Note: show every update
+          String title;
+          IconData icon;
+          switch (it.type) {
+            case ItemType.number:
+              final unit = it.unit ?? '';
+              final valStr = (r.value is num)
+                  ? r.value.toString()
+                  : (r.value?.toString() ?? '');
+              title = '${it.text}: $valStr${unit.isNotEmpty ? ' $unit' : ''}';
+              icon = Icons.onetwothree; // Material symbol for numeric
+              break;
+            case ItemType.choice:
+              title = '${it.text}: ${r.value ?? ''}';
+              icon = Icons.list_alt;
+              break;
+            case ItemType.note:
+              final txt = (r.value?.toString() ?? '').trim();
+              title =
+                  '${it.text}: ${txt.length > 60 ? '${txt.substring(0, 57)}…' : txt}';
+              icon = Icons.notes;
+              break;
+            case ItemType.check:
+              // handled above
+              title = it.text;
+              icon = Icons.check;
+              break;
+          }
+          return [
+            _TimelineEntry(r.timestamp!, 'update', title, tpl.name, icon),
+          ];
         });
 
-    final all = [...evs, ...checks]..sort((a, b) => a.ts.compareTo(b.ts));
+    final all = [...evs, ...runs]..sort((a, b) => a.ts.compareTo(b.ts));
 
     return ListView.separated(
       itemCount: all.length,

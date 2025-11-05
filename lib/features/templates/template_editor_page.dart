@@ -122,12 +122,18 @@ class _TemplateEditorPageState extends State<TemplateEditorPage> {
                 itemBuilder: (_, i) {
                   final it = items[i];
                   final reqNames = _namesFor(it.requiredFlagIds, flags);
+                  final typeSummary = _typeSummary(it);
                   return ListTile(
                     key: ValueKey(it.id),
                     leading: const Icon(Icons.drag_indicator),
                     title: Text(it.text),
                     subtitle: Text(
-                      'Type: ${it.type.name}  •  Requires: ${reqNames.isEmpty ? '—' : reqNames.join(', ')}  •  Order: $i',
+                      [
+                        'Type: ${it.type.name}${typeSummary.isNotEmpty ? ' $typeSummary' : ''}',
+                        if (reqNames.isNotEmpty)
+                          'Requires: ${reqNames.join(', ')}',
+                        'Order: $i',
+                      ].join('  •  '),
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -163,6 +169,29 @@ class _TemplateEditorPageState extends State<TemplateEditorPage> {
     return ids.map((id) => map[id] ?? id).toList();
   }
 
+  String _typeSummary(ChecklistItemTemplate it) {
+    switch (it.type) {
+      case ItemType.number:
+        final range = [
+          if (it.minValue != null) '${it.minValue}',
+          if (it.maxValue != null) '${it.maxValue}',
+        ];
+        final r = (it.minValue != null || it.maxValue != null)
+            ? '(${range.join('..')}${it.unit != null ? ' ${it.unit}' : ''})'
+            : (it.unit != null ? '(${it.unit})' : '');
+        return r;
+      case ItemType.choice:
+        final choices = (it.choices ?? const []);
+        return choices.isNotEmpty ? '[${choices.join(', ')}]' : '';
+      case ItemType.note:
+        return it.placeholder != null && it.placeholder!.isNotEmpty
+            ? '(note)'
+            : '';
+      case ItemType.check:
+        return '';
+    }
+  }
+
   void _addItemDialog(BuildContext context, String templateId) {
     final txt = TextEditingController();
     final order = TextEditingController(text: '0');
@@ -170,58 +199,142 @@ class _TemplateEditorPageState extends State<TemplateEditorPage> {
     final model = context.read<AppModel>();
     final List<String> selectedFlagIds = [];
 
+    // type-specific controllers
+    final unitCtrl = TextEditingController();
+    final minCtrl = TextEditingController();
+    final maxCtrl = TextEditingController();
+    final choicesCtrl = TextEditingController();
+    final placeholderCtrl = TextEditingController();
+    final defaultCtrl = TextEditingController();
+
     showDialog(
       context: context,
       builder: (_) => StatefulBuilder(
         builder: (ctx, setSt) {
           return AlertDialog(
             title: const Text('Add Item'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: txt,
-                  decoration: const InputDecoration(labelText: 'Text'),
-                ),
-                DropdownButtonFormField<ItemType>(
-                  value: type,
-                  onChanged: (v) => setSt(() => type = v!),
-                  items: ItemType.values
-                      .map(
-                        (e) => DropdownMenuItem(value: e, child: Text(e.name)),
-                      )
-                      .toList(),
-                ),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Wrap(
-                    spacing: 6,
-                    children: model.data.flags
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: txt,
+                    decoration: const InputDecoration(labelText: 'Text'),
+                  ),
+                  DropdownButtonFormField<ItemType>(
+                    value: type,
+                    onChanged: (v) => setSt(() => type = v!),
+                    items: ItemType.values
                         .map(
-                          (f) => FilterChip(
-                            label: Text(f.name),
-                            selected: selectedFlagIds.contains(f.id),
-                            onSelected: (sel) {
-                              setSt(
-                                () => sel
-                                    ? selectedFlagIds.add(f.id)
-                                    : selectedFlagIds.remove(f.id),
-                              );
-                            },
-                          ),
+                          (e) =>
+                              DropdownMenuItem(value: e, child: Text(e.name)),
                         )
                         .toList(),
                   ),
-                ),
-                TextField(
-                  controller: order,
-                  decoration: const InputDecoration(
-                    labelText: 'Order (optional)',
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 6,
+                      children: model.data.flags
+                          .map(
+                            (f) => FilterChip(
+                              label: Text(f.name),
+                              selected: selectedFlagIds.contains(f.id),
+                              onSelected: (sel) {
+                                setSt(
+                                  () => sel
+                                      ? selectedFlagIds.add(f.id)
+                                      : selectedFlagIds.remove(f.id),
+                                );
+                              },
+                            ),
+                          )
+                          .toList(),
+                    ),
                   ),
-                  keyboardType: TextInputType.number,
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  if (type == ItemType.number) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: unitCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Unit (e.g., V, m/s)',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: minCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Min (optional)',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: maxCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Max (optional)',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: defaultCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Default value (optional)',
+                      ),
+                    ),
+                  ],
+                  if (type == ItemType.choice) ...[
+                    TextField(
+                      controller: choicesCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Choices (comma-separated)',
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: defaultCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Default choice (optional)',
+                      ),
+                    ),
+                  ],
+                  if (type == ItemType.note) ...[
+                    TextField(
+                      controller: placeholderCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Placeholder / hint (optional)',
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: defaultCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Default text (optional)',
+                      ),
+                    ),
+                  ],
+                  TextField(
+                    controller: order,
+                    decoration: const InputDecoration(
+                      labelText: 'Order (optional)',
+                    ),
+                    keyboardType: TextInputType.number,
+                  ),
+                ],
+              ),
             ),
             actions: [
               TextButton(
@@ -230,16 +343,57 @@ class _TemplateEditorPageState extends State<TemplateEditorPage> {
               ),
               FilledButton(
                 onPressed: () {
-                  final ord = int.tryParse(order.text.trim());
-                  model.addItem(
+                  final unit = unitCtrl.text.trim().isEmpty
+                      ? null
+                      : unitCtrl.text.trim();
+                  final minV = double.tryParse(minCtrl.text.trim());
+                  final maxV = double.tryParse(maxCtrl.text.trim());
+                  final choices = choicesCtrl.text.trim().isEmpty
+                      ? null
+                      : choicesCtrl.text
+                            .split(',')
+                            .map((e) => e.trim())
+                            .where((e) => e.isNotEmpty)
+                            .toList();
+                  final placeholder = placeholderCtrl.text.trim().isEmpty
+                      ? null
+                      : placeholderCtrl.text.trim();
+                  dynamic defVal;
+                  switch (type) {
+                    case ItemType.number:
+                      defVal = double.tryParse(defaultCtrl.text.trim());
+                      break;
+                    case ItemType.choice:
+                      defVal = defaultCtrl.text.trim().isEmpty
+                          ? null
+                          : defaultCtrl.text.trim();
+                      break;
+                    case ItemType.note:
+                      defVal = defaultCtrl.text.trim().isEmpty
+                          ? null
+                          : defaultCtrl.text.trim();
+                      break;
+                    case ItemType.check:
+                      defVal = null;
+                      break;
+                  }
+
+                  context.read<AppModel>().addItem(
                     templateId,
                     txt.text.trim(),
                     type: type,
                     requiredFlagIds: selectedFlagIds,
-                    order: ord ?? 0,
+                    order: int.tryParse(order.text.trim()) ?? 0,
+                    unit: unit,
+                    minValue: minV,
+                    maxValue: maxV,
+                    choices: choices,
+                    placeholder: placeholder,
+                    defaultValue: defVal,
                   );
-                  // Ensure new item appears at end of local order
-                  final newList = model
+                  // ensure local order reflects newly added item
+                  final newList = context
+                      .read<AppModel>()
                       .itemsForTemplate(templateId)
                       .map((e) => e.id)
                       .toList();
@@ -264,56 +418,144 @@ class _TemplateEditorPageState extends State<TemplateEditorPage> {
     final model = context.read<AppModel>();
     final List<String> selectedFlagIds = List<String>.from(it.requiredFlagIds);
 
+    // type-specific controllers
+    final unitCtrl = TextEditingController(text: it.unit ?? '');
+    final minCtrl = TextEditingController(text: it.minValue?.toString() ?? '');
+    final maxCtrl = TextEditingController(text: it.maxValue?.toString() ?? '');
+    final choicesCtrl = TextEditingController(
+      text: (it.choices ?? const []).join(', '),
+    );
+    final placeholderCtrl = TextEditingController(text: it.placeholder ?? '');
+    final defaultCtrl = TextEditingController(
+      text: it.defaultValue?.toString() ?? '',
+    );
+
     showDialog(
       context: context,
       builder: (_) => StatefulBuilder(
         builder: (ctx, setSt) {
           return AlertDialog(
             title: const Text('Edit Item'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: txt,
-                  decoration: const InputDecoration(labelText: 'Text'),
-                ),
-                DropdownButtonFormField<ItemType>(
-                  value: type,
-                  onChanged: (v) => setSt(() => type = v!),
-                  items: ItemType.values
-                      .map(
-                        (e) => DropdownMenuItem(value: e, child: Text(e.name)),
-                      )
-                      .toList(),
-                ),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Wrap(
-                    spacing: 6,
-                    children: model.data.flags
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: txt,
+                    decoration: const InputDecoration(labelText: 'Text'),
+                  ),
+                  DropdownButtonFormField<ItemType>(
+                    value: type,
+                    onChanged: (v) => setSt(() => type = v!),
+                    items: ItemType.values
                         .map(
-                          (f) => FilterChip(
-                            label: Text(f.name),
-                            selected: selectedFlagIds.contains(f.id),
-                            onSelected: (sel) {
-                              setSt(
-                                () => sel
-                                    ? selectedFlagIds.add(f.id)
-                                    : selectedFlagIds.remove(f.id),
-                              );
-                            },
-                          ),
+                          (e) =>
+                              DropdownMenuItem(value: e, child: Text(e.name)),
                         )
                         .toList(),
                   ),
-                ),
-                TextField(
-                  controller: order,
-                  decoration: const InputDecoration(labelText: 'Order'),
-                  keyboardType: TextInputType.number,
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 6,
+                      children: model.data.flags
+                          .map(
+                            (f) => FilterChip(
+                              label: Text(f.name),
+                              selected: selectedFlagIds.contains(f.id),
+                              onSelected: (sel) {
+                                setSt(
+                                  () => sel
+                                      ? selectedFlagIds.add(f.id)
+                                      : selectedFlagIds.remove(f.id),
+                                );
+                              },
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  if (type == ItemType.number) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: unitCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Unit (e.g., V, m/s)',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: minCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Min (optional)',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: maxCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Max (optional)',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: defaultCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Default value (optional)',
+                      ),
+                    ),
+                  ],
+                  if (type == ItemType.choice) ...[
+                    TextField(
+                      controller: choicesCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Choices (comma-separated)',
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: defaultCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Default choice (optional)',
+                      ),
+                    ),
+                  ],
+                  if (type == ItemType.note) ...[
+                    TextField(
+                      controller: placeholderCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Placeholder / hint (optional)',
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: defaultCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Default text (optional)',
+                      ),
+                    ),
+                  ],
+                  TextField(
+                    controller: order,
+                    decoration: const InputDecoration(labelText: 'Order'),
+                    keyboardType: TextInputType.number,
+                  ),
+                ],
+              ),
             ),
             actions: [
               TextButton(
@@ -322,14 +564,54 @@ class _TemplateEditorPageState extends State<TemplateEditorPage> {
               ),
               FilledButton(
                 onPressed: () {
+                  final unit = unitCtrl.text.trim().isEmpty
+                      ? null
+                      : unitCtrl.text.trim();
+                  final minV = double.tryParse(minCtrl.text.trim());
+                  final maxV = double.tryParse(maxCtrl.text.trim());
+                  final choices = choicesCtrl.text.trim().isEmpty
+                      ? null
+                      : choicesCtrl.text
+                            .split(',')
+                            .map((e) => e.trim())
+                            .where((e) => e.isNotEmpty)
+                            .toList();
+                  final placeholder = placeholderCtrl.text.trim().isEmpty
+                      ? null
+                      : placeholderCtrl.text.trim();
+                  dynamic defVal;
+                  switch (type) {
+                    case ItemType.number:
+                      defVal = double.tryParse(defaultCtrl.text.trim());
+                      break;
+                    case ItemType.choice:
+                      defVal = defaultCtrl.text.trim().isEmpty
+                          ? null
+                          : defaultCtrl.text.trim();
+                      break;
+                    case ItemType.note:
+                      defVal = defaultCtrl.text.trim().isEmpty
+                          ? null
+                          : defaultCtrl.text.trim();
+                      break;
+                    case ItemType.check:
+                      defVal = null;
+                      break;
+                  }
+
                   model.updateItem(
                     it,
                     text: txt.text.trim(),
                     type: type,
                     requiredFlagIds: selectedFlagIds,
                     order: int.tryParse(order.text.trim()) ?? it.order,
+                    unit: unit,
+                    minValue: minV,
+                    maxValue: maxV,
+                    choices: choices,
+                    placeholder: placeholder,
+                    defaultValue: defVal,
                   );
-                  // If ID list is missing this item (unlikely), ensure present
                   if (!_itemIds.contains(it.id)) {
                     setState(() => _itemIds.add(it.id));
                   }

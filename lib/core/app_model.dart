@@ -81,6 +81,23 @@ class AppModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateAirframe(
+    AirframeType a, {
+    String? name,
+    String? defaultSetupId,
+    List<String>? defaultTemplateIds,
+    String? colorHex,
+    String? iconName,
+  }) {
+    a.name = name ?? a.name;
+    a.defaultSetupId = defaultSetupId ?? a.defaultSetupId;
+    if (defaultTemplateIds != null) a.defaultTemplateIds = defaultTemplateIds;
+    a.colorHex = colorHex ?? a.colorHex;
+    a.iconName = iconName ?? a.iconName;
+    _persist();
+    notifyListeners();
+  }
+
   // Quick events
   void addQuickEvent(
     String label, {
@@ -182,6 +199,12 @@ class AppModel extends ChangeNotifier {
     ItemType type = ItemType.check,
     List<String> requiredFlagIds = const [],
     int order = 0,
+    String? unit,
+    double? minValue,
+    double? maxValue,
+    List<String>? choices,
+    String? placeholder,
+    dynamic defaultValue,
   }) {
     _data.items.add(
       ChecklistItemTemplate.newItem(
@@ -190,6 +213,12 @@ class AppModel extends ChangeNotifier {
         type: type,
         requiredFlagIds: requiredFlagIds,
         order: order,
+        unit: unit,
+        minValue: minValue,
+        maxValue: maxValue,
+        choices: choices,
+        placeholder: placeholder,
+        defaultValue: defaultValue,
       ),
     );
     _persist();
@@ -202,11 +231,23 @@ class AppModel extends ChangeNotifier {
     ItemType? type,
     List<String>? requiredFlagIds,
     int? order,
+    String? unit,
+    double? minValue,
+    double? maxValue,
+    List<String>? choices,
+    String? placeholder,
+    dynamic defaultValue,
   }) {
     it.text = text ?? it.text;
     it.type = type ?? it.type;
     if (requiredFlagIds != null) it.requiredFlagIds = requiredFlagIds;
     if (order != null) it.order = order;
+    it.unit = unit ?? it.unit;
+    it.minValue = minValue ?? it.minValue;
+    it.maxValue = maxValue ?? it.maxValue;
+    if (choices != null) it.choices = choices;
+    it.placeholder = placeholder ?? it.placeholder;
+    it.defaultValue = defaultValue ?? it.defaultValue;
     _persist();
     notifyListeners();
   }

@@ -16,6 +16,10 @@ class CompactOverlayPage extends StatefulWidget {
 class _CompactOverlayPageState extends State<CompactOverlayPage> {
   final eventCtrl = TextEditingController();
 
+  final List<String> _quickCustom = [];
+
+  bool _isCompact = true;
+
   @override
   void initState() {
     super.initState();
@@ -36,6 +40,32 @@ class _CompactOverlayPageState extends State<CompactOverlayPage> {
 
   Future<void> _exitAlwaysOnTop() async {
     await windowManager.setAlwaysOnTop(false);
+    await windowManager.setSize(const Size(1100, 750));
+    await windowManager.center();
+  }
+
+  Future<String?> _promptForLabel(BuildContext context) async {
+    final c = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('New quick event'),
+        content: TextField(
+          controller: c,
+          decoration: const InputDecoration(labelText: 'Button label'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, c.text),
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -45,99 +75,104 @@ class _CompactOverlayPageState extends State<CompactOverlayPage> {
     final items = model.materializedItems(s);
     final quick = model.data.quickEvents;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Compact • ${s.title}'),
-        actions: [
-          IconButton(
-            tooltip: 'Exit compact mode',
-            onPressed: () async {
-              await _exitAlwaysOnTop();
-              if (mounted) Navigator.pop(context);
-            },
-            icon: const Icon(Icons.push_pin_outlined),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // Checklist: condensed, one flat list (fast ticking)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(
-              children: [
-                const Text(
-                  'Checklist',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const Spacer(),
-                Text(fmtRel(DateTime.now().toUtc().difference(s.startedAt))),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              itemCount: items.length,
-              itemBuilder: (_, i) {
-                final it = items[i];
-                final r = model.runState(s.id, it.id);
-                final checked = (r?.value == true);
-                return CheckboxListTile(
-                  dense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  value: checked,
-                  onChanged: (v) => model.setRunValue(s.id, it, v == true),
-                  title: Text(
-                    it.text,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  secondary: r?.timestamp != null
-                      ? Text(
-                          TimeOfDay.fromDateTime(
-                            r!.timestamp!.toLocal(),
-                          ).format(context),
-                        )
-                      : null,
-                );
+    return PopScope(
+      onPopInvokedWithResult: (didPop, result) {
+        _exitAlwaysOnTop();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('Compact • ${s.title}'),
+          actions: [
+            IconButton(
+              tooltip: 'Exit compact mode',
+              onPressed: () async {
+                await _exitAlwaysOnTop();
+                if (mounted) Navigator.pop(context);
               },
+              icon: const Icon(Icons.push_pin_outlined),
             ),
-          ),
+          ],
+        ),
+        body: Column(
+          children: [
+            // Checklist: condensed, one flat list (fast ticking)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(
+                children: [
+                  const Text(
+                    'Checklist',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const Spacer(),
+                  Text(fmtRel(DateTime.now().toUtc().difference(s.startedAt))),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: items.length,
+                itemBuilder: (_, i) {
+                  final it = items[i];
+                  final r = model.runState(s.id, it.id);
+                  final checked = (r?.value == true);
+                  return CheckboxListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                    value: checked,
+                    onChanged: (v) => model.setRunValue(s.id, it, v == true),
+                    title: Text(
+                      it.text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    secondary: r?.timestamp != null
+                        ? Text(
+                            TimeOfDay.fromDateTime(
+                              r!.timestamp!.toLocal(),
+                            ).format(context),
+                          )
+                        : null,
+                  );
+                },
+              ),
+            ),
 
-          const Divider(height: 1),
+            const Divider(height: 1),
 
-          // Quick events + input
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: eventCtrl,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _addEvent(context, s.id),
-                    decoration: const InputDecoration(
-                      hintText: 'Event… (e.g., GPS loss)',
-                      isDense: true,
+            // Quick events + input
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: eventCtrl,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _addEvent(context, s.id),
+                      decoration: const InputDecoration(
+                        hintText: 'Event… (e.g., GPS loss)',
+                        isDense: true,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: () => _addEvent(context, s.id),
-                  child: const Text('Add'),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () => _addEvent(context, s.id),
+                    child: const Text('Add'),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: quick
-                    .take(8) // keep compact
-                    .map(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+              child: SizedBox(
+                height: 90, // enough for one row of buttons
+                child: Wrap(
+                  // scrollDirection: Axis.horizontal,
+                  children: [
+                    // global quick events
+                    ...quick.map(
                       (q) => Padding(
                         padding: const EdgeInsets.only(right: 6),
                         child: OutlinedButton(
@@ -150,12 +185,36 @@ class _CompactOverlayPageState extends State<CompactOverlayPage> {
                           child: Text(q.label),
                         ),
                       ),
-                    )
-                    .toList(),
+                    ),
+
+                    // session-local quick buttons
+                    ..._quickCustom.map(
+                      (lbl) => Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: OutlinedButton(
+                          onPressed: () =>
+                              context.read<AppModel>().addEvent(s.id, lbl),
+                          child: Text(lbl),
+                        ),
+                      ),
+                    ),
+
+                    // "+" button to add another quick event
+                    IconButton(
+                      onPressed: () async {
+                        final lbl = await _promptForLabel(context);
+                        if (lbl != null && lbl.trim().isNotEmpty) {
+                          setState(() => _quickCustom.add(lbl.trim()));
+                        }
+                      },
+                      icon: const Icon(Icons.add),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
